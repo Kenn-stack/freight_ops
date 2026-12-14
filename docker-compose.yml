@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: freight_postgres
+    environment:
+      POSTGRES_DB: freight
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_18:/var/lib/postgresql
+
+volumes:
+  pgdata_18:
