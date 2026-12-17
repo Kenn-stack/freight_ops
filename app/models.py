@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from typing import Any
+
 from sqlalchemy import (
     Boolean,
     Date,
@@ -18,7 +19,22 @@ class Base(DeclarativeBase):
     pass
 
 
-class Customer(Base):
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+        index=True,
+    )
+
+
+class Customer(TimestampMixin, Base):
     __tablename__ = "customers"
 
     customer_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -31,7 +47,7 @@ class Customer(Base):
     annual_revenue_potential: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
-class Driver(Base):
+class Driver(TimestampMixin, Base):
     __tablename__ = "drivers"
 
     driver_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -48,7 +64,7 @@ class Driver(Base):
     years_experience: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
-class Facility(Base):
+class Facility(TimestampMixin, Base):
     __tablename__ = "facilities"
 
     facility_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -62,7 +78,7 @@ class Facility(Base):
     operating_hours: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class Route(Base):
+class Route(TimestampMixin, Base):
     __tablename__ = "routes"
 
     route_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -76,7 +92,7 @@ class Route(Base):
     typical_transit_days: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
-class Trailer(Base):
+class Trailer(TimestampMixin, Base):
     __tablename__ = "trailers"
 
     trailer_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -90,7 +106,7 @@ class Trailer(Base):
     current_location: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class Truck(Base):
+class Truck(TimestampMixin, Base):
     __tablename__ = "trucks"
 
     truck_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -106,7 +122,7 @@ class Truck(Base):
     home_terminal: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class Load(Base):
+class Load(TimestampMixin, Base):
     __tablename__ = "loads"
 
     load_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -127,7 +143,7 @@ class Load(Base):
     booking_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class Trip(Base):
+class Trip(TimestampMixin, Base):
     __tablename__ = "trips"
 
     trip_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -152,7 +168,7 @@ class Trip(Base):
     trip_status: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class DeliveryEvent(Base):
+class DeliveryEvent(TimestampMixin, Base):
     __tablename__ = "delivery_events"
 
     event_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -174,7 +190,7 @@ class DeliveryEvent(Base):
     location_state: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class FuelPurchase(Base):
+class FuelPurchase(TimestampMixin, Base):
     __tablename__ = "fuel_purchases"
 
     fuel_purchase_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -196,7 +212,7 @@ class FuelPurchase(Base):
     fuel_card_number: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class MaintenanceRecord(Base):
+class MaintenanceRecord(TimestampMixin, Base):
     __tablename__ = "maintenance_records"
 
     maintenance_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -215,7 +231,7 @@ class MaintenanceRecord(Base):
     service_description: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class SafetyIncident(Base):
+class SafetyIncident(TimestampMixin, Base):
     __tablename__ = "safety_incidents"
 
     incident_id: Mapped[str] = mapped_column(String, primary_key=True)
@@ -241,7 +257,7 @@ class SafetyIncident(Base):
     description: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class DriverMonthlyMetric(Base):
+class DriverMonthlyMetric(TimestampMixin, Base):
     __tablename__ = "driver_monthly_metrics"
 
     driver_id: Mapped[str] = mapped_column(
@@ -257,7 +273,7 @@ class DriverMonthlyMetric(Base):
     average_idle_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
-class TruckUtilizationMetric(Base):
+class TruckUtilizationMetric(TimestampMixin, Base):
     __tablename__ = "truck_utilization_metrics"
 
     truck_id: Mapped[str] = mapped_column(
@@ -284,3 +300,4 @@ class QuarantineRecord(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
+
