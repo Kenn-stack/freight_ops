@@ -10,6 +10,40 @@ services:
       - "5432:5432"
     volumes:
       - pgdata_18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d freight"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+    container_name: freight_ops_airflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/freight
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      SNOWFLAKE_PRIVATE_KEY_PATH: /run/secrets/rsa_key.p8
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: freight
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./ingestion:/opt/airflow/project/ingestion:ro
+      - ./scripts:/opt/airflow/project/scripts:ro
+      - ./keys/rsa_key.p8:/run/secrets/rsa_key.p8:ro
+    command: standalone
 
 volumes:
   pgdata_18:
