@@ -42,7 +42,7 @@ services:
       - ./airflow/dags:/opt/airflow/dags
       - ./ingestion:/opt/airflow/project/ingestion:ro
       - ./scripts:/opt/airflow/project/scripts:ro
-      - ./keys/rsa_key.p8:/run/secrets/rsa_key.p8:ro
+      - ./keys/rsa_key.p8:/run/secrets/rsa_key.p8
     command: standalone
 
 volumes:
