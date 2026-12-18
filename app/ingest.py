@@ -1,12 +1,17 @@
-import os
 import csv
+import json
+import os
 from pathlib import Path
 from typing import Any
+
+from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
+from logger.logging import logger
 
 from .models import (
     Customer,
@@ -41,8 +46,6 @@ from .schema import (
     TruckSchema,
     TruckUtilizationMetricSchema,
 )
-from logger.logging import logger
-from dotenv import load_dotenv
 
 load_dotenv()  # Load environment variables from .env file
 
@@ -92,6 +95,53 @@ def filter_orphan_fks(
             kept.append(row)
 
     return kept, orphans
+
+
+def build_upsert_statement(
+    model_cls,
+    rows: list[dict[str, Any]],
+    conflict_cols: list[str],
+):
+    """Build a conditional PostgreSQL upsert statement."""
+
+    table = model_cls.__table__
+
+    stmt = insert(table).values(rows)
+
+    excluded_columns = {
+        *conflict_cols,
+        "created_at",
+        "updated_at",
+    }
+
+    update_columns = [
+        column.name
+        for column in table.columns
+        if column.name not in excluded_columns
+    ]
+
+    if not update_columns:
+        return stmt.on_conflict_do_nothing(
+            index_elements=conflict_cols
+        )
+
+    update_values = {
+        column_name: stmt.excluded[column_name]
+        for column_name in update_columns
+    }
+
+    change_conditions = [
+        table.c[column_name].is_distinct_from(
+            stmt.excluded[column_name]
+        )
+        for column_name in update_columns
+    ]
+
+    return stmt.on_conflict_do_update(
+        index_elements=conflict_cols,
+        set_=update_values,
+        where=or_(*change_conditions),
+    )
 
 
 def ingest_csv(
@@ -156,37 +206,63 @@ def ingest_csv(
                 }
             )
 
-        # Insert valid rows in chunks
-        for batch in chunked(insertable_rows, CHUNK_SIZE):
-            stmt = (
-                insert(model_cls)
-                .values(batch)
-                .on_conflict_do_nothing(index_elements=conflict_cols)
-            )
+        # Upsert valid rows in chunks.
+        for batch in chunked(
+            insertable_rows,
+            CHUNK_SIZE,
+        ):
             try:
-                session.execute(stmt)
-            except IntegrityError as exc:
+                with session.begin_nested():
+                    stmt = build_upsert_statement(
+                        model_cls=model_cls,
+                        rows=batch,
+                        conflict_cols=conflict_cols,
+                    )
+
+                    session.execute(stmt)
+
+            except IntegrityError:
+                # Retry individual records when a batch fails.
                 for single_row in batch:
                     try:
-                        session.execute(
-                            insert(model_cls)
-                            .values([single_row])
-                            .on_conflict_do_nothing(index_elements=conflict_cols)
-                        )
+                        with session.begin_nested():
+                            stmt = build_upsert_statement(
+                                model_cls=model_cls,
+                                rows=[single_row],
+                                conflict_cols=conflict_cols,
+                            )
+
+                            session.execute(stmt)
+
                     except IntegrityError as row_exc:
                         quarantined_rows.append(
                             {
-                                "source_table": model_cls.__tablename__,
+                                "source_table": (
+                                    model_cls.__tablename__
+                                ),
                                 "error_message": str(row_exc),
                                 "raw_payload": single_row,
                             }
                         )
 
-        # Insert quarantined rows in chunks
+        # Insert quarantined rows in chunks.
         for q_batch in chunked(quarantined_rows, CHUNK_SIZE):
-            session.execute(insert(QuarantineRecord).values(q_batch))
+            json_safe_batch = [
+                {
+                    **record,
+                    "raw_payload": json.loads(
+                        json.dumps(
+                            record["raw_payload"],
+                            default=str,
+                        )
+                    ),
+                }
+                for record in q_batch
+    ]
 
-        session.commit()
+    session.execute(
+        insert(QuarantineRecord).values(json_safe_batch)
+    )
 
     logger.info(
         f"{model_cls.__tablename__}: {len(insertable_rows)} inserted/processed, "
