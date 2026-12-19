@@ -1,0 +1,1 @@
+SELECT * FROM {{ ref('stg_delivery_events') }}

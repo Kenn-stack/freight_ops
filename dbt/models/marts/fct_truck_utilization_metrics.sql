@@ -1,0 +1,1 @@
+SELECT * FROM {{ ref('stg_truck_utilization_metrics') }}
