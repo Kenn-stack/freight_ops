@@ -14,7 +14,7 @@ default_args = {
 
 @dag(
     dag_id="freight_ops_postgres_to_snowflake",
-    schedule="@daily",
+    schedule=None,
     start_date=datetime(2026, 1, 1),
     catchup=False,
     default_args=default_args,
@@ -24,7 +24,10 @@ def freight_ops_pipeline():
     ingest_postgres = BashOperator(
         task_id="ingest_postgres",
         bash_command=f'python {INGEST_DIR}/ingest.py --run-date "$RUN_DATE"',
-        env={"RUN_DATE": "{{ ds }}"},
+        env={
+            "RUN_DATE": "{{ ds }}",
+            "PYTHONPATH": "/opt/airflow/project",
+        },
     )
 
     load_snowflake = BashOperator(

@@ -17,9 +17,7 @@ services:
       retries: 5
 
   airflow:
-    build:
-      context: .
-      dockerfile: Dockerfile.airflow
+    image: freight-ops-airflow:2.10.4
     container_name: freight_ops_airflow
     depends_on:
       postgres:
@@ -27,6 +25,8 @@ services:
     env_file:
       - .env
     environment:
+      PYTHONPATH: /opt/airflow/project
+      APP_LOG_FILE: /opt/airflow/logs/ingest.log
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/freight
@@ -42,7 +42,8 @@ services:
       - ./airflow/dags:/opt/airflow/dags
       - ./ingestion:/opt/airflow/project/ingestion:ro
       - ./scripts:/opt/airflow/project/scripts:ro
-      - ./keys/rsa_key.p8:/run/secrets/rsa_key.p8
+      - ./logger:/opt/airflow/project/logger:ro
+      - ./keys/airflow/rsa_key.p8:/run/secrets/rsa_key.p8
     command: standalone
 
 volumes:

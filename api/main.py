@@ -3,12 +3,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
 
+from cryptography.hazmat.primitives import serialization
 from fastapi import FastAPI, HTTPException, Query
 import snowflake.connector
-from pathlib import Path
-from cryptography.hazmat.primitives import serialization
 
-from .config import get_settings    
+from .config import get_settings
 
 app = FastAPI(title="Logistics Analytics API")
 
@@ -20,6 +19,7 @@ def load_sql(filename: str) -> str:
     return (SQL_DIR / filename).read_text(encoding="utf-8")
 
 
+@lru_cache(maxsize=4)
 def load_private_key_der(key_path: str, passphrase: str | None = None) -> bytes:
     pem_bytes = Path(key_path).read_bytes()
     pwd = passphrase.encode("utf-8") if passphrase else None
@@ -31,8 +31,7 @@ def load_private_key_der(key_path: str, passphrase: str | None = None) -> bytes:
     )
 
 
-def run_query(filename: str, params: dict[str, Any]) -> list[dict[str, Any]]:
-    settings = get_settings()
+def build_snowflake_connect_kwargs(settings: Any) -> dict[str, Any]:
     connect_kwargs: dict[str, Any] = {
         "account": settings.snowflake_account,
         "user": settings.snowflake_user,
@@ -42,24 +41,47 @@ def run_query(filename: str, params: dict[str, Any]) -> list[dict[str, Any]]:
         "schema": settings.snowflake_schema,
     }
 
-    if settings.snowflake_private_key_path:
+    private_key_path = getattr(settings, "snowflake_private_key_path", None)
+    if private_key_path:
+        authenticator = (
+            getattr(settings, "snowflake_authenticator", None) or "SNOWFLAKE_JWT"
+        )
         passphrase = getattr(settings, "snowflake_private_key_passphrase", None)
+        connect_kwargs["authenticator"] = authenticator
         connect_kwargs["private_key"] = load_private_key_der(
-            settings.snowflake_private_key_path,
+            private_key_path,
             passphrase=passphrase,
         )
-    else:
-        connect_kwargs["password"] = settings.snowflake_password
+        return connect_kwargs
 
-    conn = snowflake.connector.connect(**connect_kwargs)
+    password = getattr(settings, "snowflake_password", None)
+    if not password:
+        raise RuntimeError(
+            "Snowflake authentication misconfigured: set "
+            "SNOWFLAKE_API_PRIVATE_KEY_PATH for key-pair JWT auth or "
+            "SNOWFLAKE_PASSWORD for password auth."
+        )
+    connect_kwargs["password"] = password
+    return connect_kwargs
+
+
+def run_query(filename: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    settings = get_settings()
+    conn = None
     try:
+        connect_kwargs = build_snowflake_connect_kwargs(settings)
+        conn = snowflake.connector.connect(**connect_kwargs)
         with conn.cursor(snowflake.connector.DictCursor) as cur:
             cur.execute(load_sql(filename), params)
             return cur.fetchall()
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
+
 
 @app.get(
     "/analytics/driver-net-fuel-margin",

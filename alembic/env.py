@@ -6,11 +6,61 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from app.models import Base  # Import your SQLAlchemy Base here
+from ingestion.models import Base  # Import your SQLAlchemy Base here
 
 from dotenv import load_dotenv
 
 load_dotenv()  # Load environment variables from .env file
+
+AIRFLOW_TABLES = {
+    "alembic_version",
+    "ab_permission",
+    "ab_permission_view",
+    "ab_permission_view_role",
+    "ab_register_user",
+    "ab_role",
+    "ab_user",
+    "ab_user_role",
+    "ab_view_menu",
+    "celery_taskmeta",
+    "celery_tasksetmeta",
+    "connection",
+    "dag",
+    "dag_code",
+    "dag_pickle",
+    "dag_run",
+    "dag_schedule_dataset_reference",
+    "dag_tag",
+    "dag_version",
+    "dag_warning",
+    "dataset",
+    "dataset_dag_run_queue",
+    "dataset_event",
+    "db",
+    "import_error",
+    "job",
+    "log",
+    "log_template",
+    "rendered_task_instance_fields",
+    "serialized_dag",
+    "session",
+    "sla_miss",
+    "slot_pool",
+    "task_fail",
+    "task_instance",
+    "task_instance_history",
+    "task_map",
+    "task_reschedule",
+    "trigger",
+    "variable",
+    "xcom",
+}
+
+def include_object(object, name, type_, reflected, compare_to):
+    if type_ == "table":
+        return name in target_metadata.tables
+    return True
+
 
 db_url = os.getenv("DATABASE_URL")
 if db_url:
@@ -56,6 +106,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -77,7 +128,8 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata,
+            include_object=include_object,
         )
 
         with context.begin_transaction():

@@ -1,17 +1,17 @@
+from functools import lru_cache
 import json
 import os
 from typing import Any
 
+from groq import Groq
 import httpx
-from openai import OpenAI
+
+from dotenv import load_dotenv
+
+load_dotenv()
 
 API_BASE_URL = os.getenv("ANALYTICS_API_URL", "http://127.0.0.1:8000")
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
-
-client = OpenAI(
-    api_key=os.environ["GROQ_API_KEY"],
-    base_url="https://api.groq.com/openai/v1",
-)
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -134,6 +134,14 @@ Rules:
 - If a question asks for data or breakdowns outside these endpoints, state clearly that you cannot answer because you do not have the tools for that request. Do not guess or extrapolate from partial/limited rows."""
 
 
+@lru_cache(maxsize=1)
+def get_client() -> Groq:
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not set")
+    return Groq(api_key=api_key)
+
+
 def call_analytics_endpoint(tool_name: str, arguments: dict[str, Any]) -> str:
     path = ENDPOINT_PATHS.get(tool_name)
     if not path:
@@ -147,6 +155,7 @@ def call_analytics_endpoint(tool_name: str, arguments: dict[str, Any]) -> str:
 
 
 def ask_logistics_assistant(prompt: str, max_steps: int = 5) -> str:
+    client = get_client()
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": prompt},
@@ -189,6 +198,8 @@ def ask_logistics_assistant(prompt: str, max_steps: int = 5) -> str:
             except Exception as exc:
                 result = json.dumps({"error": str(exc)})
 
+                print(f"[tool] {call.function.name}({args}) -> {result[:300]}")
+
             messages.append(
                 {
                     "role": "tool",
@@ -205,3 +216,12 @@ if __name__ == "__main__":
         "Which drivers in Denver had the highest net revenue per mile in 2024, and what share went to fuel?"
     )
     print(answer)
+
+    print("\n---\n")
+        
+    answer = ask_logistics_assistant(
+        "Which dedicated customers generated the most gross revenue from completed loads in 2024, and how did their add-on charges, average detention time, and on-time delivery rate compare?"
+    )
+    print(answer)
+
+

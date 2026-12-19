@@ -115,25 +115,18 @@ def build_upsert_statement(
     }
 
     update_columns = [
-        column.name
-        for column in table.columns
-        if column.name not in excluded_columns
+        column.name for column in table.columns if column.name not in excluded_columns
     ]
 
     if not update_columns:
-        return stmt.on_conflict_do_nothing(
-            index_elements=conflict_cols
-        )
+        return stmt.on_conflict_do_nothing(index_elements=conflict_cols)
 
     update_values = {
-        column_name: stmt.excluded[column_name]
-        for column_name in update_columns
+        column_name: stmt.excluded[column_name] for column_name in update_columns
     }
 
     change_conditions = [
-        table.c[column_name].is_distinct_from(
-            stmt.excluded[column_name]
-        )
+        table.c[column_name].is_distinct_from(stmt.excluded[column_name])
         for column_name in update_columns
     ]
 
@@ -237,9 +230,7 @@ def ingest_csv(
                     except IntegrityError as row_exc:
                         quarantined_rows.append(
                             {
-                                "source_table": (
-                                    model_cls.__tablename__
-                                ),
+                                "source_table": (model_cls.__tablename__),
                                 "error_message": str(row_exc),
                                 "raw_payload": single_row,
                             }
@@ -258,11 +249,10 @@ def ingest_csv(
                     ),
                 }
                 for record in q_batch
-    ]
+            ]
+            session.execute(insert(QuarantineRecord).values(json_safe_batch))
 
-    session.execute(
-        insert(QuarantineRecord).values(json_safe_batch)
-    )
+        session.commit()
 
     logger.info(
         f"{model_cls.__tablename__}: {len(insertable_rows)} inserted/processed, "
@@ -271,6 +261,9 @@ def ingest_csv(
 
 
 def main() -> None:
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not set")
+
     data_dir = Path("data")
     engine = create_engine(DATABASE_URL)
 
