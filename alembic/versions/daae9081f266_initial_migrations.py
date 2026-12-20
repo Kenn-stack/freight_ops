@@ -1,8 +1,8 @@
-"""initial migration
+"""initial migrations
 
-Revision ID: 545f7a76874f
+Revision ID: daae9081f266
 Revises: 
-Create Date: 2026-12-14 21:41:55.633535
+Create Date: 2026-12-19 08:30:20.869499
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = '545f7a76874f'
+revision: str = 'daae9081f266'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -30,8 +30,11 @@ def upgrade() -> None:
     sa.Column('account_status', sa.String(), nullable=True),
     sa.Column('contract_start_date', sa.Date(), nullable=True),
     sa.Column('annual_revenue_potential', sa.Float(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('customer_id')
     )
+    op.create_index(op.f('ix_customers_updated_at'), 'customers', ['updated_at'], unique=False)
     op.create_table('drivers',
     sa.Column('driver_id', sa.String(), nullable=False),
     sa.Column('first_name', sa.String(), nullable=True),
@@ -45,8 +48,11 @@ def upgrade() -> None:
     sa.Column('employment_status', sa.String(), nullable=True),
     sa.Column('cdl_class', sa.String(), nullable=True),
     sa.Column('years_experience', sa.Integer(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('driver_id')
     )
+    op.create_index(op.f('ix_drivers_updated_at'), 'drivers', ['updated_at'], unique=False)
     op.create_table('facilities',
     sa.Column('facility_id', sa.String(), nullable=False),
     sa.Column('facility_name', sa.String(), nullable=True),
@@ -57,8 +63,11 @@ def upgrade() -> None:
     sa.Column('longitude', sa.Float(), nullable=True),
     sa.Column('dock_doors', sa.Integer(), nullable=True),
     sa.Column('operating_hours', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('facility_id')
     )
+    op.create_index(op.f('ix_facilities_updated_at'), 'facilities', ['updated_at'], unique=False)
     op.create_table('quarantine_records',
     sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('source_table', sa.String(), nullable=False),
@@ -77,8 +86,11 @@ def upgrade() -> None:
     sa.Column('base_rate_per_mile', sa.Float(), nullable=True),
     sa.Column('fuel_surcharge_rate', sa.Float(), nullable=True),
     sa.Column('typical_transit_days', sa.Float(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('route_id')
     )
+    op.create_index(op.f('ix_routes_updated_at'), 'routes', ['updated_at'], unique=False)
     op.create_table('trailers',
     sa.Column('trailer_id', sa.String(), nullable=False),
     sa.Column('trailer_number', sa.String(), nullable=True),
@@ -89,8 +101,11 @@ def upgrade() -> None:
     sa.Column('acquisition_date', sa.Date(), nullable=True),
     sa.Column('status', sa.String(), nullable=True),
     sa.Column('current_location', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('trailer_id')
     )
+    op.create_index(op.f('ix_trailers_updated_at'), 'trailers', ['updated_at'], unique=False)
     op.create_table('trucks',
     sa.Column('truck_id', sa.String(), nullable=False),
     sa.Column('unit_number', sa.String(), nullable=True),
@@ -103,8 +118,11 @@ def upgrade() -> None:
     sa.Column('tank_capacity_gallons', sa.Float(), nullable=True),
     sa.Column('status', sa.String(), nullable=True),
     sa.Column('home_terminal', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.PrimaryKeyConstraint('truck_id')
     )
+    op.create_index(op.f('ix_trucks_updated_at'), 'trucks', ['updated_at'], unique=False)
     op.create_table('driver_monthly_metrics',
     sa.Column('driver_id', sa.String(), nullable=False),
     sa.Column('month', sa.Date(), nullable=False),
@@ -115,9 +133,12 @@ def upgrade() -> None:
     sa.Column('total_fuel_gallons', sa.Float(), nullable=True),
     sa.Column('on_time_delivery_rate', sa.Float(), nullable=True),
     sa.Column('average_idle_hours', sa.Float(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['driver_id'], ['drivers.driver_id'], ),
     sa.PrimaryKeyConstraint('driver_id', 'month')
     )
+    op.create_index(op.f('ix_driver_monthly_metrics_updated_at'), 'driver_monthly_metrics', ['updated_at'], unique=False)
     op.create_table('loads',
     sa.Column('load_id', sa.String(), nullable=False),
     sa.Column('customer_id', sa.String(), nullable=True),
@@ -131,10 +152,13 @@ def upgrade() -> None:
     sa.Column('accessorial_charges', sa.Float(), nullable=True),
     sa.Column('load_status', sa.String(), nullable=True),
     sa.Column('booking_type', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['customer_id'], ['customers.customer_id'], ),
     sa.ForeignKeyConstraint(['route_id'], ['routes.route_id'], ),
     sa.PrimaryKeyConstraint('load_id')
     )
+    op.create_index(op.f('ix_loads_updated_at'), 'loads', ['updated_at'], unique=False)
     op.create_table('maintenance_records',
     sa.Column('maintenance_id', sa.String(), nullable=False),
     sa.Column('truck_id', sa.String(), nullable=True),
@@ -148,9 +172,12 @@ def upgrade() -> None:
     sa.Column('facility_location', sa.String(), nullable=True),
     sa.Column('downtime_hours', sa.Float(), nullable=True),
     sa.Column('service_description', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['truck_id'], ['trucks.truck_id'], ),
     sa.PrimaryKeyConstraint('maintenance_id')
     )
+    op.create_index(op.f('ix_maintenance_records_updated_at'), 'maintenance_records', ['updated_at'], unique=False)
     op.create_table('truck_utilization_metrics',
     sa.Column('truck_id', sa.String(), nullable=False),
     sa.Column('month', sa.Date(), nullable=False),
@@ -162,9 +189,12 @@ def upgrade() -> None:
     sa.Column('maintenance_cost', sa.Float(), nullable=True),
     sa.Column('downtime_hours', sa.Float(), nullable=True),
     sa.Column('utilization_rate', sa.Float(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['truck_id'], ['trucks.truck_id'], ),
     sa.PrimaryKeyConstraint('truck_id', 'month')
     )
+    op.create_index(op.f('ix_truck_utilization_metrics_updated_at'), 'truck_utilization_metrics', ['updated_at'], unique=False)
     op.create_table('trips',
     sa.Column('trip_id', sa.String(), nullable=False),
     sa.Column('load_id', sa.String(), nullable=True),
@@ -178,12 +208,15 @@ def upgrade() -> None:
     sa.Column('average_mpg', sa.Float(), nullable=True),
     sa.Column('idle_time_hours', sa.Float(), nullable=True),
     sa.Column('trip_status', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['driver_id'], ['drivers.driver_id'], ),
     sa.ForeignKeyConstraint(['load_id'], ['loads.load_id'], ),
     sa.ForeignKeyConstraint(['trailer_id'], ['trailers.trailer_id'], ),
     sa.ForeignKeyConstraint(['truck_id'], ['trucks.truck_id'], ),
     sa.PrimaryKeyConstraint('trip_id')
     )
+    op.create_index(op.f('ix_trips_updated_at'), 'trips', ['updated_at'], unique=False)
     op.create_table('delivery_events',
     sa.Column('event_id', sa.String(), nullable=False),
     sa.Column('load_id', sa.String(), nullable=True),
@@ -196,11 +229,14 @@ def upgrade() -> None:
     sa.Column('on_time_flag', sa.Boolean(), nullable=True),
     sa.Column('location_city', sa.String(), nullable=True),
     sa.Column('location_state', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['facility_id'], ['facilities.facility_id'], ),
     sa.ForeignKeyConstraint(['load_id'], ['loads.load_id'], ),
     sa.ForeignKeyConstraint(['trip_id'], ['trips.trip_id'], ),
     sa.PrimaryKeyConstraint('event_id')
     )
+    op.create_index(op.f('ix_delivery_events_updated_at'), 'delivery_events', ['updated_at'], unique=False)
     op.create_table('fuel_purchases',
     sa.Column('fuel_purchase_id', sa.String(), nullable=False),
     sa.Column('trip_id', sa.String(), nullable=True),
@@ -213,11 +249,14 @@ def upgrade() -> None:
     sa.Column('price_per_gallon', sa.Float(), nullable=True),
     sa.Column('total_cost', sa.Float(), nullable=True),
     sa.Column('fuel_card_number', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['driver_id'], ['drivers.driver_id'], ),
     sa.ForeignKeyConstraint(['trip_id'], ['trips.trip_id'], ),
     sa.ForeignKeyConstraint(['truck_id'], ['trucks.truck_id'], ),
     sa.PrimaryKeyConstraint('fuel_purchase_id')
     )
+    op.create_index(op.f('ix_fuel_purchases_updated_at'), 'fuel_purchases', ['updated_at'], unique=False)
     op.create_table('safety_incidents',
     sa.Column('incident_id', sa.String(), nullable=False),
     sa.Column('trip_id', sa.String(), nullable=True),
@@ -234,30 +273,47 @@ def upgrade() -> None:
     sa.Column('claim_amount', sa.Float(), nullable=True),
     sa.Column('preventable_flag', sa.Boolean(), nullable=True),
     sa.Column('description', sa.String(), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['driver_id'], ['drivers.driver_id'], ),
     sa.ForeignKeyConstraint(['trip_id'], ['trips.trip_id'], ),
     sa.ForeignKeyConstraint(['truck_id'], ['trucks.truck_id'], ),
     sa.PrimaryKeyConstraint('incident_id')
     )
+    op.create_index(op.f('ix_safety_incidents_updated_at'), 'safety_incidents', ['updated_at'], unique=False)
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
+    op.drop_index(op.f('ix_safety_incidents_updated_at'), table_name='safety_incidents')
     op.drop_table('safety_incidents')
+    op.drop_index(op.f('ix_fuel_purchases_updated_at'), table_name='fuel_purchases')
     op.drop_table('fuel_purchases')
+    op.drop_index(op.f('ix_delivery_events_updated_at'), table_name='delivery_events')
     op.drop_table('delivery_events')
+    op.drop_index(op.f('ix_trips_updated_at'), table_name='trips')
     op.drop_table('trips')
+    op.drop_index(op.f('ix_truck_utilization_metrics_updated_at'), table_name='truck_utilization_metrics')
     op.drop_table('truck_utilization_metrics')
+    op.drop_index(op.f('ix_maintenance_records_updated_at'), table_name='maintenance_records')
     op.drop_table('maintenance_records')
+    op.drop_index(op.f('ix_loads_updated_at'), table_name='loads')
     op.drop_table('loads')
+    op.drop_index(op.f('ix_driver_monthly_metrics_updated_at'), table_name='driver_monthly_metrics')
     op.drop_table('driver_monthly_metrics')
+    op.drop_index(op.f('ix_trucks_updated_at'), table_name='trucks')
     op.drop_table('trucks')
+    op.drop_index(op.f('ix_trailers_updated_at'), table_name='trailers')
     op.drop_table('trailers')
+    op.drop_index(op.f('ix_routes_updated_at'), table_name='routes')
     op.drop_table('routes')
     op.drop_table('quarantine_records')
+    op.drop_index(op.f('ix_facilities_updated_at'), table_name='facilities')
     op.drop_table('facilities')
+    op.drop_index(op.f('ix_drivers_updated_at'), table_name='drivers')
     op.drop_table('drivers')
+    op.drop_index(op.f('ix_customers_updated_at'), table_name='customers')
     op.drop_table('customers')
     # ### end Alembic commands ###
