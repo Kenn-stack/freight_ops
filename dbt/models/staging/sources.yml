@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: freight_raw
+    database: FREIGHT_DB
+    schema: RAW
+    tables:
+      - name: CUSTOMERS
+      - name: DELIVERY_EVENTS
+      - name: DRIVERS
+      - name: DRIVER_MONTHLY_METRICS
+      - name: FACILITIES
+      - name: FUEL_PURCHASES
+      - name: LOADS
+      - name: MAINTENANCE_RECORDS
+      - name: ROUTES
+      - name: SAFETY_INCIDENTS
+      - name: TRAILERS
+      - name: TRIPS
+      - name: TRUCKS
+      - name: TRUCK_UTILIZATION_METRICS
